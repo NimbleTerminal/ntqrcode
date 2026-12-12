@@ -53,7 +53,7 @@ experimental companion to [NTCharts](https://github.com/NimbleMarkets/ntcharts).
 ## Quickstart
 
 Requires Go 1.26.8+ and Bubble Tea v2. The API is experimental.
-Development builds prefer Go 1.27.2 or newer; Go selects it automatically
+Development builds prefer Go 1.27.5 or newer; Go selects it automatically
 with the default `GOTOOLCHAIN=auto` setting.
 
 As of v0.2.0, the module is `nimbleterminal.dev/ntqrcode`. When upgrading
@@ -205,8 +205,8 @@ The browser demo site runs `examples/make` and `examples/qrcode` through
 [booba](https://github.com/NimbleTerminal/booba). Its landing page follows
 the sibling ntcanvas and ntpicture sites: `web/index.html`, `site.css`, and
 `site.js` are tracked; the WASM binaries and booba/ntwebterm runtime assets are generated.
-`wasm.work` selects the Bubble Tea and clipboard forks needed for WASM;
-native builds use upstream versions. The demos and booba asset tool live in the
+Native and WASM builds use upstream Bubble Tea. Only WASM builds use the
+clipboard fork selected by `wasm.work`. The demos and booba asset tool live in the
 separate `examples` module, keeping booba and UI-only dependencies out of the
 library’s `go.mod`. The demos publish their keyboard controls
 through booba actions, providing clickable Generate, Clear, and Graphics buttons
@@ -215,7 +215,7 @@ and controls for the two-code example.
 Encoding uses [piglig/go-qr v2.7.0](https://github.com/piglig/go-qr/releases/tag/v2.7.0).
 Rendering uses [ntpicture](https://github.com/NimbleTerminal/ntpicture).
 The [migration guide](./DEVELOP.md#migrating-from-ntchartspicture-to-ntpicture)
-records the dependency and API changes. We use the tagged ntpicture `v0.1.5`
+records the dependency and API changes. We use the tagged ntpicture `v0.3.0`
 release. Builds fetch it normally and require no sibling checkout; see the
 [dependency verification steps](./DEVELOP.md#dependency-and-verification).
 

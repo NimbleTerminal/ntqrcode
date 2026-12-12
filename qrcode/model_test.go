@@ -33,10 +33,6 @@ func component(t *testing.T, text string, next func() (int, error)) *Model {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { run(m.Close(), m) })
-	// ntpicture v0.1.5 predates NT_KITTY and leaves the capability unknown.
-	if m.pic.KittySupported() == picture.KittyCapabilityUnknown {
-		run(m.pic.SetKittyCapability(picture.KittyCapabilityUnsupported), m)
-	}
 	return m
 }
 

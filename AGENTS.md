@@ -12,7 +12,7 @@ from gloss. Module: `nimbleterminal.dev/ntqrcode`, Go 1.26.8+.
 - `examples/make`: interactive QR generator shared by native and WASM demos.
 - `web`: booba demo landing page (`index.html`, `site.css`, `site.js` tracked);
   `demos/`, runtime, and license copies are generated and ignored.
-- `wasm.work`: library + examples workspace, with Bubble Tea/clipboard forks for WASM only.
+- `wasm.work`: library + examples workspace, with a clipboard fork for WASM only.
 - `internal/tools/notices`: generates demo dependency licenses with `task notices`.
 
 ## Conventions

@@ -134,26 +134,26 @@ The library and demos are separate Go modules. `examples/go.mod` owns
 for the root ntqrcode module. Run demos with `go -C examples run ./make` or
 `go -C examples run ./qrcode`. Native Task commands set `GOWORK=off` and test,
 vet, tidy, verify, and build both modules explicitly. `wasm.work` includes both
-modules and applies only the browser forks. Notices use both demo dependency
+modules and selects the clipboard fork for WASM. Notices use both demo dependency
 graphs; vulnerability scans cover the library and demos in native and WASM builds.
 The downstream consumer regression also checks that booba stays out of the
 library’s module graph.
 
 GitHub Actions uses `actions/checkout@v7`, `actions/setup-go@v7`, and
 `go-task/setup-task@v2`, following the main NTCharts repo. CI invokes `task ci`
-so local and hosted checks stay in sync. Hosted checks use Go 1.27.2.
-`go.mod`, `examples/go.mod`, and `wasm.work` prefer Go 1.27.2 or newer, so
+so local and hosted checks stay in sync. Hosted checks use Go 1.27.5.
+`go.mod`, `examples/go.mod`, and `wasm.work` prefer Go 1.27.5 or newer, so
 plain `task ci` selects a patched toolchain with the default `GOTOOLCHAIN=auto` setting. Explicit
-`GOTOOLCHAIN` overrides take precedence; use `GOTOOLCHAIN=go1.27.2 task ci`
+`GOTOOLCHAIN` overrides take precedence; use `GOTOOLCHAIN=go1.27.5 task ci`
 to match hosted checks exactly. `TestDownstreamConsumer` creates a
 separate main module with `GOWORK=off` and only a local replacement for this
 library; it verifies dense encoding and capacity rejection without inheriting
 any of the library's dependency replacements.
 
-`task ci` includes `task vuln`, which installs `govulncheck` v1.9.0 into the
+`task ci` includes `task vuln`, which installs `govulncheck` v1.11.0 into the
 ignored `.task/bin/` directory. The scanner runs as a host executable, first
 against native packages and tests with `GOWORK=off`, then against js/wasm
-packages using `wasm.work` so the WASM forks are covered. The scanner version
+packages using `wasm.work` so the clipboard fork is covered. The scanner version
 is pinned in Taskfile.yml; the vulnerability database stays current. Both
 reachable vulnerability findings and scanner/network failures stop CI and
 therefore prevent Pages deployment. Run `task vuln` on its own for a security
@@ -194,7 +194,7 @@ those Git tags intact. The examples module is for checkout-local demos and does
 not need its own release tag.
 
 Update the dated changelog and dependency notices, run
-`GOTOOLCHAIN=go1.27.2 task ci`, and commit the release changes. Publish the
+`GOTOOLCHAIN=go1.27.5 task ci`, and commit the release changes. Publish the
 version tag and GitHub release only after module discovery works. Then verify
 `go get nimbleterminal.dev/ntqrcode/qrcode@v0.4.0` from a fresh module without
 local replacements. The downstream consumer test uses a local replacement,
@@ -291,7 +291,7 @@ Both example hosts now use `*ntpicture.TerminalSession` for discovery.
    errors/recovery, session geometry, and cleanup after accepted output even
    when the component has been removed from message routing.
 9. Tidy dependencies, regenerate notices, run `task test`, native examples, and
-   `task ci`. Preserve WASM-only forks. Pin a publicly fetchable tag or commit;
+   `task ci`. Keep the clipboard fork scoped to WASM. Pin a publicly fetchable tag or commit;
    the tagged dependency is described below.
 
 Automated decoding and builds do not establish phone scanning or visual parity.
@@ -300,7 +300,7 @@ manual acceptance and a recorded result.
 
 ### Dependency and verification
 
-Development pins `nimbleterminal.dev/ntpicture v0.1.5`.
+Development pins `nimbleterminal.dev/ntpicture v0.3.0`.
 The root module has no local replacement; native and WASM builds resolve the
 same ntpicture revision without requiring a sibling checkout.
 

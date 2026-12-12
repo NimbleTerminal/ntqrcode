@@ -1,5 +1,15 @@
 # `ntqrcode` CHANGELOG
 
+## Unreleased
+
+* Upgrade ntpicture to v0.3.0 and use `NT_KITTY` and `NT_TMUX` in component tests.
+* Update Bubble Tea to v2.3.0, Ultraviolet to `39a299002c94`, and x/ansi to
+  v0.12.0. Native and WASM builds now share upstream Bubble Tea.
+* Update the demos to booba v0.14.0, Bubbles v2.2.2, and Lip Gloss v2.1.1.
+  Refresh indirect dependencies and license notices.
+* Use Go 1.27.5 for development and CI and govulncheck v1.11.0 for scans.
+  The minimum Go version remains 1.26.8.
+
 ## v0.4.0 (2026-11-04)
 
 * Add `EncodeContext` for cooperative cancellation during segmentation and
