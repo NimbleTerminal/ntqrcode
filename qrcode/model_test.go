@@ -26,13 +26,17 @@ import (
 func component(t *testing.T, text string, next func() (int, error)) *Model {
 	t.Helper()
 	// Nil-session Pictures snapshot these defaults without initiating discovery.
-	t.Setenv("NTPICTURE_TMUX_PASSTHROUGH", "0")
-	t.Setenv("NTPICTURE_KITTY", "unsupported")
+	t.Setenv("NT_TMUX", "0")
+	t.Setenv("NT_KITTY", "unsupported")
 	m, err := New(encoded(t, text, Medium), Config{NextID: next})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { run(m.Close(), m) })
+	// ntpicture v0.1.5 predates NT_KITTY and leaves the capability unknown.
+	if m.pic.KittySupported() == picture.KittyCapabilityUnknown {
+		run(m.pic.SetKittyCapability(picture.KittyCapabilityUnsupported), m)
+	}
 	return m
 }
 
