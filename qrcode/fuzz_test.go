@@ -76,7 +76,7 @@ func FuzzEncode(f *testing.F) {
 
 func FuzzGeometry(f *testing.F) {
 	maxInt := int(^uint(0) >> 1)
-	for _, v := range [][4]int{{80, 40, 8, 16}, {0, 0, 0, 0}, {maxInt, maxInt, 256, 1}, {-maxInt - 1, maxInt, 1, 256}, {200, 200, 257, 16}, {200, 200, 8, 17}} {
+	for _, v := range [][4]int{{80, 40, 7, 17}, {80, 40, 8, 16}, {0, 0, 0, 0}, {maxInt, maxInt, 256, 1}, {-maxInt - 1, maxInt, 1, 256}, {200, 200, 257, 16}, {200, 200, 8, 17}} {
 		f.Add(v[0], v[1], v[2], v[3], false, false)
 		f.Add(v[0], v[1], v[2], v[3], true, true)
 	}
@@ -103,7 +103,7 @@ func FuzzGeometry(f *testing.F) {
 		}
 		if !kitty {
 			for _, r := range ansi.Strip(view) {
-				if r != '▀' && r != ' ' && r != '\n' {
+				if !strings.ContainsRune("▀ ▌▐█\n", r) && (r < 0x1fb00 || r > 0x1fb3b) {
 					t.Fatal("payload escaped into terminal output")
 				}
 			}
