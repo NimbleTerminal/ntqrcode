@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -9,8 +10,11 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/ansi/kitty"
 	picture "nimbleterminal.dev/ntpicture"
+	"nimbleterminal.dev/ntqrcode/qrcode"
 )
 
 // Run the example's real host routing with asynchronous frames and capture
@@ -140,4 +144,98 @@ func TestPaneLayoutNeverWrapsAFittedQR(t *testing.T) {
 func testSession(capability picture.KittyCapability) *picture.TerminalSession {
 	tmux := false
 	return picture.NewTerminalSession(picture.TerminalOptions{Kitty: capability, SharedMemory: picture.KittyCapabilityUnsupported, TmuxPassthrough: &tmux})
+}
+
+func TestTmuxSixelDetectionAndPlacement(t *testing.T) {
+	t.Setenv("TERM_PROGRAM", "")
+	t.Setenv("NTCHARTS_QRCODE_SOLID", "0")
+	tmux := true
+	m := newModelWithSession(picture.NewTerminalSession(picture.TerminalOptions{
+		TmuxPassthrough: &tmux, Kitty: picture.KittyCapabilitySupported,
+		SharedMemory: picture.KittyCapabilityUnsupported,
+	}))
+	send := func(msg tea.Msg) string { _, cmd := m.Update(msg); _, raw := pump(m, cmd); return raw }
+	send(tea.WindowSizeMsg{Width: 81, Height: 24})
+	raw := send(tea.ImageSupportMsg{Protocol: tea.ImageProtocolSixel, CellWidth: 9, CellHeight: 19})
+	v := m.View()
+	if !strings.Contains(raw, "a=d,d=I") || !strings.Contains(v.Content, "Sixel") || len(v.Images) != 2 {
+		t.Fatalf("switch to Sixel: %d images, %q", len(v.Images), raw)
+	}
+	for i, im := range v.Images {
+		if im.X != 1+i*41 || im.Y != 3 || im.Width > 38 || im.Height > 18 || im.Image.Bounds().Dx() != im.Width*9 || im.Image.Bounds().Dy() != im.Height*19 {
+			t.Fatalf("bad placement: %+v", im)
+		}
+	}
+	send(tea.KeyPressMsg{Code: '2'})
+	if len(m.View().Images) != 1 {
+		t.Fatal("removed overlay still visible")
+	}
+	send(tea.KeyPressMsg{Code: '2'})
+	send(tea.KeyPressMsg{Code: 'g'})
+	// The same height that fits two Sixel images is one row short for framed glyphs.
+	if len(m.View().Images) != 0 || !errors.Is(m.codes[0].Err(), qrcode.ErrDoesNotFit) {
+		t.Fatal("undersized glyph view retained overlay or cropped QR")
+	}
+	send(tea.KeyPressMsg{Code: '2'})
+	if m.codes[0].Err() != nil {
+		t.Fatal("single glyph should fit without the frame")
+	}
+	send(tea.WindowSizeMsg{Width: 81, Height: 25})
+	if len(m.View().Images) != 0 || !strings.Contains(m.View().Content, "▀") {
+		t.Fatalf("forced glyphs failed: %v, %d overlays", m.codes[0].Err(), len(m.View().Images))
+	}
+	send(tea.KeyPressMsg{Code: 'g'})
+	send(tea.WindowSizeMsg{Width: 11, Height: 7})
+	if len(m.View().Images) != 0 {
+		t.Fatal("undersized pane kept overlay")
+	}
+	send(tea.WindowSizeMsg{Width: 81, Height: 24})
+	if len(m.View().Images) != 1 {
+		t.Fatal("resize did not restore overlay")
+	}
+	send(tea.KeyPressMsg{Code: 'q'})
+	if len(m.View().Images) != 0 {
+		t.Fatal("quit kept overlay")
+	}
+}
+
+func TestITermGlyphGeometryAndRecovery(t *testing.T) {
+	t.Setenv("TERM_PROGRAM", "iTerm.app")
+	t.Setenv("NTCHARTS_QRCODE_SOLID", "0")
+	m := newModelWithSession(testSession(picture.KittyCapabilityUnsupported))
+	send := func(msg tea.Msg) {
+		_, cmd := m.Update(msg)
+		pump(m, cmd)
+	}
+	send(tea.WindowSizeMsg{Width: 80, Height: 25})
+	send(uv.CellSizeEvent{Width: 7, Height: 17})
+	send(uv.PixelSizeEvent{Width: 570, Height: 462})
+	send(tea.ImageSupportMsg{Protocol: tea.ImageProtocolITerm2, CellWidth: 7, CellHeight: 17})
+	if len(m.View().Images) != 2 {
+		t.Fatal("missing initial iTerm2 images")
+	}
+	send(tea.KeyPressMsg{Code: 'g'})
+	v := m.View()
+	if len(v.Images) != 0 || !strings.Contains(v.Content, "7×17 px/cell") || !strings.Contains(v.Content, "need 56×25 cells, have 37×19") {
+		t.Fatalf("missing fit details: %s", v.Content)
+	}
+	send(tea.KeyPressMsg{Code: '2'})
+	v = m.View()
+	if m.codes[0].Err() != nil || len(v.Images) != 0 || strings.Count(v.Content, "\n") != 24 || !strings.ContainsAny(v.Content, "▌▐█") {
+		t.Fatal("single 7×17 glyph QR did not fit the full pane")
+	}
+	for _, row := range strings.Split(v.Content, "\n") {
+		if ansi.StringWidth(row) > 80 {
+			t.Fatal("full pane QR overflow")
+		}
+	}
+	send(tea.KeyPressMsg{Code: '2'})
+	// Direct cell reports take priority over estimates from the window or renderer.
+	send(uv.CellSizeEvent{Width: 8, Height: 17})
+	send(tea.ImageSupportMsg{Protocol: tea.ImageProtocolITerm2, CellWidth: 7, CellHeight: 17})
+	v = m.View()
+	if len(v.Images) != 0 || !strings.Contains(v.Content, "8×17 px/cell") || !strings.Contains(v.Content, "▀") || m.codes[0].Err() != nil {
+		t.Fatal("font change did not restore the fitted glyph QR")
+	}
+	send(tea.KeyPressMsg{Code: 'q'})
 }

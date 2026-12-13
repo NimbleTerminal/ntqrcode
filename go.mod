@@ -13,7 +13,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/piglig/go-qr/v2 v2.7.0
-	nimbleterminal.dev/ntpicture v0.3.0
+	nimbleterminal.dev/ntpicture v0.3.1
 )
 
 require (

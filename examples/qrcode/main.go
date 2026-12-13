@@ -21,18 +21,11 @@ var addresses = []string{
 	"https://example.org/東京?q=☕",
 }
 
-// solidCells reports whether the host should avoid half-block glyphs. Apple
-// Terminal draws U+2580 from the font, misplacing it within the cell. The host
-// owns this choice: tmux hides TERM_PROGRAM, so NTCHARTS_QRCODE_SOLID=1 forces it.
-func solidCells() bool {
-	return os.Getenv("TERM_PROGRAM") == "Apple_Terminal" || os.Getenv("NTCHARTS_QRCODE_SOLID") == "1"
-}
-
 type model struct {
 	terminal                *picture.TerminalSession
 	codes                   [2]*qrcode.Model
 	width, height, selected int
-	preferKitty, solid      bool
+	graphics                demorun.Graphics
 }
 
 func newModel() *model {
@@ -40,7 +33,7 @@ func newModel() *model {
 }
 
 func newModelWithSession(session *picture.TerminalSession) *model {
-	m := &model{terminal: session, preferKitty: true, solid: solidCells()}
+	m := &model{terminal: session, graphics: demorun.NewGraphics()}
 	m.codes[0], m.codes[1] = m.newQR(addresses[0]), m.newQR(addresses[1])
 	return m
 }
@@ -50,7 +43,7 @@ func (m *model) newQR(text string) *qrcode.Model {
 	if err != nil {
 		panic(err)
 	} // fixed example payloads
-	qr, err := qrcode.New(code, qrcode.Config{Session: m.terminal, NextID: picture.NextImageID, SolidCells: m.solid})
+	qr, err := qrcode.New(code, qrcode.Config{Session: m.terminal, NextID: picture.NextImageID, SolidCells: m.graphics.Solid})
 	if err != nil {
 		panic(err)
 	}
@@ -82,7 +75,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, tea.Sequence(tea.Batch(cmds...), func() tea.Msg { m.terminal.Close(); return tea.Quit() })
 		case "g":
-			m.preferKitty = !m.preferKitty
+			m.graphics.Enabled = !m.graphics.Enabled
 		case "n", "space":
 			m.selected = (m.selected + 1) % len(addresses)
 			code, _ := qrcode.Encode(addresses[m.selected], qrcode.Options{})
@@ -96,14 +89,20 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	}
-	state := m.terminal.Snapshot()
-	cw, ch := state.CellPixelWidth, state.CellPixelHeight
+	protocol, cw, ch, redraw := m.graphics.Update(m.terminal.Snapshot(), msg)
+	cmds = append(cmds, redraw)
+	w, h := max(0, m.paneWidth()-2), max(0, m.height-6)
+	if m.graphics.Resizing() {
+		w, h = 0, 0
+	} else if m.codes[1] == nil && protocol == tea.ImageProtocolHalfBlocks {
+		w, h = m.width, m.height
+	}
 	for _, qr := range m.codes {
 		if qr == nil {
 			continue
 		}
-		cmds = append(cmds, qr.SetTerminal(m.preferKitty && state.Kitty == picture.KittyCapabilitySupported, cw, ch))
-		cmds = append(cmds, qr.SetSize(max(0, m.paneWidth()-2), max(0, m.height-6)))
+		cmds = append(cmds, qr.SetImageProtocol(protocol, cw, ch))
+		cmds = append(cmds, qr.SetSize(w, h))
 		// Broadcast; each component filters its own asynchronous frames.
 		cmds = append(cmds, qr.Update(msg))
 	}
@@ -118,13 +117,27 @@ func (m *model) View() tea.View {
 	}
 	inner := m.paneWidth() - 2
 	var panes []string
+	var images []tea.Image
 	for i, qr := range m.codes {
 		if qr == nil {
 			continue
 		}
 		content := qr.View()
-		if qr.Err() != nil {
+		// One border column, then heading, top border and QR label.
+		images = append(images, qr.TeaImages(1+i*(m.paneWidth()+1), 3)...)
+		if m.graphics.Resizing() {
+			content = ansi.Truncate("Resizing…", inner, "…")
+		} else if qr.Err() != nil {
 			content = ansi.Truncate(content, inner, "…")
+		} else if m.codes[1] == nil && (lipgloss.Width(content) > inner || lipgloss.Height(content) > m.height-6) {
+			// In single-code glyph mode let the QR use the entire pane. Keep
+			// controls beside it when there is room, never over the quiet zone.
+			if lipgloss.Width(content)+16 <= m.width && m.height >= 4 {
+				content = lipgloss.JoinHorizontal(lipgloss.Top, content, "  2 two codes\n  g graphics\n  n change URL\n  q quit")
+			}
+			v := tea.NewView(content)
+			v.AltScreen = true
+			return v
 		}
 		address := addresses[1]
 		if i == 0 {
@@ -138,17 +151,12 @@ func (m *model) View() tea.View {
 	if len(panes) == 2 {
 		body = lipgloss.JoinHorizontal(lipgloss.Top, panes[0], " ", panes[1])
 	}
-	mode := "glyph"
-	if m.solid {
-		mode = "solid cells"
-	}
-	if m.preferKitty && m.terminal.Snapshot().Kitty == picture.KittyCapabilitySupported {
-		mode = "Kitty"
-	}
+	mode := m.graphics.Label(m.terminal.Snapshot())
 	heading := ansi.Truncate("ntqrcode · "+mode, m.width, "…")
 	hint := ansi.Truncate("n change URL · 2 show/hide second · g graphics · q quit", m.width, "…")
 	v := tea.NewView(strings.Join([]string{heading, body, hint}, "\n"))
 	v.AltScreen = true
+	v.Images = images
 	return v
 }
 

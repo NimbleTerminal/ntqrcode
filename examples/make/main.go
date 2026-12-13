@@ -23,13 +23,14 @@ const sample = "https://nimbleterminal.com/"
 const chromeRows = 10
 
 type model struct {
-	terminal                              *picture.TerminalSession
-	input                                 textinput.Model
-	qr                                    *qrcode.Model
-	width, height                         int
-	preferKitty, solid, generated, closed bool
-	err                                   error
-	focus                                 tea.Cmd
+	terminal          *picture.TerminalSession
+	input             textinput.Model
+	qr                *qrcode.Model
+	width, height     int
+	graphics          demorun.Graphics
+	generated, closed bool
+	err               error
+	focus             tea.Cmd
 }
 
 func newModel() *model {
@@ -49,16 +50,17 @@ func newModelWithSession(session *picture.TerminalSession) *model {
 	input.SetValue(sample)
 	input.CursorEnd()
 	m := &model{
-		terminal: session,
-		input:    input, preferKitty: true, generated: true,
-		solid: os.Getenv("TERM_PROGRAM") == "Apple_Terminal" || os.Getenv("NTCHARTS_QRCODE_SOLID") == "1",
+		terminal:  session,
+		input:     input,
+		graphics:  demorun.NewGraphics(),
+		generated: true,
 	}
 	m.focus = m.input.Focus()
 	code, err := qrcode.Encode(sample, qrcode.Options{})
 	if err != nil {
 		panic(err)
 	}
-	m.qr, err = qrcode.New(code, qrcode.Config{Session: m.terminal, NextID: picture.NextImageID, SolidCells: m.solid})
+	m.qr, err = qrcode.New(code, qrcode.Config{Session: m.terminal, NextID: picture.NextImageID, SolidCells: m.graphics.Solid})
 	if err != nil {
 		panic(err)
 	}
@@ -97,7 +99,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, m.generate())
 			handled = true
 		case "ctrl+g":
-			m.preferKitty = !m.preferKitty
+			m.graphics.Enabled = !m.graphics.Enabled
 			handled = true
 		case "ctrl+u":
 			m.input.Reset()
@@ -114,11 +116,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.generated, m.err = false, nil
 		cmds = append(cmds, m.qr.SetCode(nil))
 	}
-	state := m.terminal.Snapshot()
-	cw, ch := state.CellPixelWidth, state.CellPixelHeight
-	cmds = append(cmds, m.qr.SetTerminal(m.preferKitty && state.Kitty == picture.KittyCapabilitySupported, cw, ch))
+	protocol, cw, ch, redraw := m.graphics.Update(m.terminal.Snapshot(), msg)
+	cmds = append(cmds, redraw)
+	cmds = append(cmds, m.qr.SetImageProtocol(protocol, cw, ch))
 	w, h := m.width, max(0, m.height-chromeRows)
-	if m.width < 24 || m.height < 14 {
+	if m.graphics.Resizing() || m.width < 24 || m.height < 14 {
 		w, h = 0, 0
 	}
 	cmds = append(cmds, m.qr.SetSize(w, h), m.qr.Update(msg))
@@ -136,25 +138,21 @@ func (m *model) View() tea.View {
 	}
 	clip := func(s string) string { return ansi.Truncate(s, m.width, "…") }
 	accent := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("6"))
-	mode := "glyph"
-	if m.solid {
-		mode = "solid cells"
-	}
-	if m.preferKitty && m.terminal.Snapshot().Kitty == picture.KittyCapabilitySupported {
-		mode = "Kitty"
-	}
+	mode := m.graphics.Label(m.terminal.Snapshot())
 	status := "Press Enter to generate."
 	content := "Your QR code will appear here."
 	switch {
 	case m.err != nil:
 		status = "Cannot generate: " + m.err.Error()
+	case m.generated && m.graphics.Resizing():
+		status, content = "Resizing…", ""
 	case m.generated:
 		status = "Ready to scan · " + mode
 		content = m.qr.View()
 		if m.qr.Err() != nil {
 			status = "Cannot display QR: " + m.qr.Err().Error()
 			if errors.Is(m.qr.Err(), qrcode.ErrDoesNotFit) {
-				status = "More room needed: enlarge the terminal or shorten the text."
+				status = "More room needed · " + mode
 			}
 			content = clip(m.qr.Err().Error())
 		} else if content == "Preparing QR…" {
@@ -175,6 +173,9 @@ func (m *model) View() tea.View {
 	hint := clip("Enter make · Ctrl+U clear · Ctrl+G graphics · Ctrl+C quit")
 	v := tea.NewView(strings.Join(header, "\n") + "\n" + body + "\n\n" + hint)
 	v.AltScreen = true
+	if m.generated && m.err == nil {
+		v.Images = m.qr.TeaImages(0, len(header))
+	}
 	return v
 }
 

@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-* Upgrade ntpicture to v0.3.0 and use `NT_KITTY` and `NT_TMUX` in component tests.
+* Add Sixel and iTerm2 output through `SetImageProtocol` and `TeaImages`.
+  Both demos use ntpicture session detection and Bubble Tea overlays.
+  Existing `SetTerminal` callers keep the Kitty and glyph behavior.
+  Tests decode the emitted graphics and check exact module pixels.
+* Try Unicode sextants when half-blocks need too much space. A single glyph
+  code can use the whole demo pane. Both demos pause Sixel output during
+  resize and repaint after the last size change.
+* Show cell dimensions in glyph mode and report the required and available
+  space when a glyph code cannot fit.
+
+* Upgrade ntpicture to v0.3.1. The demos rely on `TerminalSession.Init`
+  for image discovery and `TerminalState.PreferredMode` for mode selection.
+  Keep the tmux Sixel preference and use `NT_KITTY` and `NT_TMUX` in tests.
 * Update Bubble Tea to v2.3.0, Ultraviolet to `39a299002c94`, and x/ansi to
   v0.12.0. Native and WASM builds now share upstream Bubble Tea.
 * Update the demos to booba v0.14.0, Bubbles v2.2.2, and Lip Gloss v2.1.1.

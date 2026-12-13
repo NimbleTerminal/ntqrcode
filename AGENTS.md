@@ -25,11 +25,11 @@ shared image-ID allocator. Run every returned command, including `Close()`.
 Keep black modules on opaque white with a four-module quiet zone. Never crop
 a QR or filter its edges. Kitty and image modules are exactly square; glyphs
 may approximate the cell geometry within the documented 9/8 side ratio.
-Preserve allocation and input bounds. Sixel, logos, styling, and product
+Preserve allocation and input bounds. Logos, styling, and product
 decoding are out of scope. The decoder dependency is for tests only.
 
 ntpicture's exact-size `FitFill` path must bypass resampling. Keep the
-tests that decode actual Kitty PNG bytes and reconstructed glyph output;
+tests that decode Kitty and iTerm2 PNGs, Sixel output, and reconstructed glyphs;
 they protect this dependency contract when upgrading ntpicture.
 
 ## Verification

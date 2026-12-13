@@ -27,7 +27,7 @@ depends on content and correction. Capacity errors wrap `ErrCapacity`. Image sca
 
 `New(code, Config{NextID: allocator})` constructs the picture-style component.
 The allocator must return fresh positive 24-bit IDs shared with the host's other
-pictures; gloss passes `nextKittyID`. Drive `SetCode`, `SetSize`, `SetTerminal`,
+pictures; gloss passes `nextKittyID`. Drive `SetCode`, `SetSize`, `SetImageProtocol`,
 and `Update` from the existing Bubble Tea loop and execute their returned
 commands. Render `View()` as a whole. `Err()` wraps `ErrDoesNotFit` when there
 is insufficient room; no partial QR is rendered. Before removal call `Close()`
@@ -35,14 +35,24 @@ and execute its cleanup command. It is idempotent and rejects late frames.
 
 There is no terminal Init, input read, mode change, or synchronous probe.
 The host's TerminalSession performs asynchronous capability detection; the QR
-component receives the confirmed choice and measured cell size through
-SetTerminal. Pass false for unknown/unsupported Kitty capability to fall back to explicit black/white Unicode half-blocks built directly
-from modules. Glyphs use the smallest integer column/half-row replication
-whose longer module side is at most 9/8 of its shorter side. This slight
-aspect tolerance avoids enormous layouts for ordinary sizes such as 8×17;
-glyph modules are approximately square, with sharp edges and no resampling.
+component receives the confirmed choice and cell size through `SetImageProtocol`.
+The demos run `session.Init()` once. It requests Bubble Tea image support
+when the protocol is unknown. Forward every message to `session.Update`
+before reading the snapshot. Use `TerminalState.PreferredMode` with overlays
+enabled only for a matching renderer report with valid cell dimensions.
+Kitty takes precedence except when tmux itself offers Sixel. Use the
+renderer’s cell size for overlays and the session’s for Kitty and glyphs.
+Disabling Kitty alone still allows Bubble Tea image discovery.
+The original `SetTerminal` API remains available for Kitty and glyphs.
+Glyphs use explicit black and white colors. The longer side of each module
+may be at most 9/8 of its shorter side. Try half-blocks first. When they
+cannot fit, try the 2×3 Unicode sextant grid if it uses no more space along
+either axis. Compute the physical ratio with integer units of one sixth of
+a pixel. At 7×17, three horizontal and two vertical subcells give a module
+of 10.5×11⅓ pixels. Pad the last cell with white and retain the entire quiet
+zone. Solid-cell mode skips both font-dependent paths.
 The initial 8×16 cell estimate assumes a 1:2 font. Unusual measured ratios
-can still require more space. Kitty and PNG modules remain exactly square.
+can still require more space. Image modules remain exactly square.
 
 Apple Terminal draws U+2580 from the font: measured in a 30px cell, the upper
 half block landed 5px low and 13px tall, so finder and alignment patterns
@@ -52,18 +62,29 @@ same 9/8 tolerance (2×1 on 1:2 cells) and four times the half-block area. The
 host chooses it; the library does not detect terminals. Tests require equal
 colors in every cell and no `▀`, and decode the physical result.
 
-For Kitty, the component builds an opaque bitmap with square, integer-sized
+For all graphics protocols, the component builds an opaque bitmap with square, integer-sized
 modules (up to eight pixels each), padded white to exactly fill its cell
 rectangle. ntpicture normally uses Catmull–Rom resizing; its exact-size `FitFill`
 path bypasses resampling. We retain a transparent configured background and
 an exact source/target size. The QR source itself remains opaque. Resolution stays
-1.0. Tests inspect and independently decode the transmitted PNG, guarding this
-dependency behavior. Until the frame is transmitted, the component shows a
-preparation message while Picture has no committed view. QR uses Picture only
-for Kitty output; glyphs remain direct module rendering. Content/layout changes
-clear failed fits and replace valid rasters atomically with fresh IDs. Picture owns ordered
-transmission, coalescing, cancellation, tmux handling, and late cleanup. Presentation allocations are
-bounded to 2,048-pixel edges, 256 Kitty cells per axis, or 65,536 glyph cells.
+1.0. Tests inspect and independently decode the Kitty and iTerm2 PNGs and
+Sixel bytes. Until Picture commits a frame, the component shows a preparation
+message. Picture manages asynchronous preparation, cancellation, Kitty IDs,
+and cleanup. The component limits rasters to 2,048 pixels and 256 cells per
+axis, and glyphs to 65,536 cells.
+
+For Sixel and iTerm2, `View()` reserves cells with a blank grid. Include
+`TeaImages(x, y)` in every `tea.View.Images` at the grid's absolute origin.
+Bubble Tea removes overlays omitted from the next view. It drops incomplete
+six-pixel Sixel bands and avoids the last screen row. The QR layout rounds
+the usable pixel height down to complete bands and pads the raster to cover
+the last required band. Hosts must reserve the row below the image and avoid
+clipping any part of the rectangle.
+
+The alternate-screen demos drop Sixel images during a resize and wait
+250 ms after the last window or renderer geometry change. Only the latest
+timer can request a full repaint and restore the images. The component
+itself never clears its host's screen.
 
 Encoder review (October 2026):
 
@@ -202,12 +223,30 @@ so it does not verify the public vanity endpoint or published tag.
 
 ## Manual acceptance checks
 
-Run the example in a Kitty-capable terminal and a glyph-only terminal, then
+Run the example in Kitty, Sixel, iTerm2, and glyph modes where available, then
 through tmux with its normal graphics setup. Resize and change fonts, switch
 render modes, change content, remove/restore the second code, and quit. Check
 for stale images and scan both codes with a phone. Record terminal, font, cell
 geometry, transport, and exact decoded URL. Automated decoders are not a
 substitute.
+
+Automated iTerm2 check, 2026-12-13
+
+- In a new default-profile 80×25 window, iTerm2 reported 7×17 cells.
+  The PTY measured 1120×850 pixels, consistent with the same cell aspect
+  ratio. The demo sent two inline images. Toggling glyphs left 37×19 cells
+  per code. Pressing `2` let the first code use the whole window and the demo
+  emitted sextant characters for a 56×25 code. A separate test reconstructed
+  the sextants and decoded the payload. Display quality and phone scanning
+  remain unverified.
+
+Results, 2026-12-12 to 2026-12-13 (user report before Sixel support)
+
+- In the reported tmux setup, the two-code demo worked only in a large pane
+  with `NT_KITTY=unsupported NTCHARTS_QRCODE_SOLID=1 ./bin/ntqrcode`.
+  This disables Kitty graphics and uses solid cells. The default invocation
+  did not work. The failure symptoms, minimum pane dimensions, outer terminal,
+  font, cell geometry, and phone scan results remain unconfirmed.
 
 Results, 2026-10-06 (Evan Wies; detail recorded only as reported):
 
@@ -250,12 +289,12 @@ Both example hosts now use `*ntpicture.TerminalSession` for discovery.
    and direct half-block/solid-cell glyph rendering in this package. Configure
    the Picture with `FitFill`, transparent render background, and resolution 1.
    Submit the exact cell-sized opaque raster via `Submit(Frame{Image: raster,
-   Cols: cols, Rows: rows, Mode: PictureKitty, CellWidth: cw, CellHeight: ch,
+   Cols: cols, Rows: rows, Mode: mode, CellWidth: cw, CellHeight: ch,
    Exact: true, Immutable: true})`. Image and geometry change as one generation;
-   Exact rejects mismatched raster dimensions. Each submission owns newly
+   use `PictureKitty` or `PictureTeaImage`. Exact rejects mismatched raster dimensions. Each submission owns newly
    allocated pixels that are never subsequently mutated.
 3. Clear with `SetImage(nil)` on a failed QR fit, empty content, or transition
-   to custom glyphs. Valid Kitty layouts use Submit directly: ClearOnReplace
+   to custom glyphs. Valid image layouts use Submit directly: ClearOnReplace
    clears their previous front, including on a rejected submission. Do not
    prepend a separate clear or call geometry setters on the old source.
    While no front is committed, show the host-facing preparation message.
@@ -273,13 +312,13 @@ Both example hosts now use `*ntpicture.TerminalSession` for discovery.
    Glyph rendering does not allocate image IDs. Fresh IDs and immediate clearing
    are required here; stable-ID streaming is not appropriate for QR replacement.
 6. Add optional `Config.Session` for transport settings. The host owns session
-   Init/Update/Close and calls QR's `SetTerminal` with confirmed capability and
+   Init/Update/Close and calls `SetImageProtocol` with confirmed capability and
    measured geometry. **Behavior change:** true is now authoritative and no
    longer gated on process-global detection. Existing hosts must combine the
    graphics preference with affirmative capability detection themselves.
 7. Set HostGeometry so Picture.Update ignores all terminal events, including
    private probe ticks. With an explicit session, let the host update that
-   session, read Snapshot, then call QR's SetTerminal before QR.Update. Without
+   session, read Snapshot, then call `SetImageProtocol` before `QR.Update`. Without
    a session, QR handles valid cell reports itself and rebuilds the raster first.
    Other events can be forwarded without QR maintaining a terminal-message
    filter. Discovery responses belong to the host. Close all QR components and
@@ -292,7 +331,7 @@ Both example hosts now use `*ntpicture.TerminalSession` for discovery.
    when the component has been removed from message routing.
 9. Tidy dependencies, regenerate notices, run `task test`, native examples, and
    `task ci`. Keep the clipboard fork scoped to WASM. Pin a publicly fetchable tag or commit;
-   the tagged dependency is described below.
+   the dependency pin is described below.
 
 Automated decoding and builds do not establish phone scanning or visual parity.
 Native terminals, fonts, tmux, browser renderers, and camera scans still require
@@ -300,7 +339,7 @@ manual acceptance and a recorded result.
 
 ### Dependency and verification
 
-Development pins `nimbleterminal.dev/ntpicture v0.3.0`.
+Development pins `nimbleterminal.dev/ntpicture v0.3.1`.
 The root module has no local replacement; native and WASM builds resolve the
 same ntpicture revision without requiring a sibling checkout.
 
@@ -319,7 +358,13 @@ task ci
 ```
 
 Commit go.mod/go.sum, workspace checksums, and generated notices together.
-Keep the actual-Kitty-PNG and reconstructed-glyph decoding tests when upgrading.
+Keep the Kitty, Sixel, iTerm2, and reconstructed-glyph decoding tests when upgrading.
+
+On 2026-12-13, an isolated tmux 3.8a server with a simulated Sixel client
+reported Sixel in the two-code demo at 81×24 cells. The client received two
+Sixel sequences and the graphics toggle switched to glyphs and back. During
+a rapid seven-size sweep the client received no intermediate images and
+two Sixel images after settling. This checked protocol routing only. Display and camera checks remain manual.
 
 Release preparation for `v0.4.0`, 2026-11-04: the prescribed
 `GOTOOLCHAIN=go1.27.2 task ci` passed, including both fuzz campaigns. Vanity

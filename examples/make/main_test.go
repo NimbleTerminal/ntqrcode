@@ -157,3 +157,38 @@ func testSession(capability picture.KittyCapability) *picture.TerminalSession {
 	tmux := false
 	return picture.NewTerminalSession(picture.TerminalOptions{Kitty: capability, SharedMemory: picture.KittyCapabilityUnsupported, TmuxPassthrough: &tmux})
 }
+
+func TestGeneratorOverlayLifecycle(t *testing.T) {
+	m := glyphModel(t)
+	send(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolITerm2, CellWidth: 9, CellHeight: 19})
+	v := m.View()
+	if !strings.Contains(v.Content, "iTerm2") || len(v.Images) != 1 || v.Images[0].X != 0 || v.Images[0].Y != 8 {
+		t.Fatalf("iTerm2 placement: %+v", v.Images)
+	}
+	send(m, tea.KeyPressMsg{Code: 'g', Mod: tea.ModCtrl})
+	if len(m.View().Images) != 0 || !strings.Contains(m.View().Content, "▀") {
+		t.Fatal("glyph toggle retained overlay")
+	}
+	send(m, tea.KeyPressMsg{Code: 'g', Mod: tea.ModCtrl})
+	send(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolSixel, CellWidth: 8, CellHeight: 16})
+	if len(m.View().Images) != 1 || !strings.Contains(m.View().Content, "Sixel") {
+		t.Fatal("did not switch overlays")
+	}
+	send(m, tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	if len(m.View().Images) != 0 {
+		t.Fatal("cleared generator retained overlay")
+	}
+	send(m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+}
+
+func TestForcedSolidOverride(t *testing.T) {
+	t.Setenv("NT_KITTY", "unsupported")
+	t.Setenv("NTCHARTS_QRCODE_SOLID", "1")
+	m := newModel()
+	send(m, tea.WindowSizeMsg{Width: 120, Height: 60})
+	send(m, tea.ImageSupportMsg{Protocol: tea.ImageProtocolSixel, CellWidth: 8, CellHeight: 16})
+	if len(m.View().Images) != 0 || !strings.Contains(m.View().Content, "solid cells") {
+		t.Fatal("lost solid-cell override")
+	}
+	send(m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+}

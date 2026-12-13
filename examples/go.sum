@@ -60,5 +60,5 @@ golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da h1:noIWHXmPHxILtqtCOPIhS
 golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da/go.mod h1:NDW/Ps6MPRej6fsCIbMTohpP40sJ/P/vI1MoTEGwX90=
 nimbleterminal.dev/booba v0.14.0 h1:QYT9CPLdOLF0tidBwqo16GfpbOL85BkDLoYtBkaVE/I=
 nimbleterminal.dev/booba v0.14.0/go.mod h1:fNy4Ecj4uP0zc0xLOiAoFaSu2nX8lDL5eUXNsgrie0o=
-nimbleterminal.dev/ntpicture v0.3.0 h1:YD9+hrjXm3Qilr4hFB6MEhMSRUltWd3uYyWziecQII4=
-nimbleterminal.dev/ntpicture v0.3.0/go.mod h1:maBQxAMLnPM6fP+vvjHqK4eSMJJTubpbx16C2hqdClI=
+nimbleterminal.dev/ntpicture v0.3.1 h1:iWMJy0kYa1jb6681kFIkybEoWazHMzH09CEZAsxH/G4=
+nimbleterminal.dev/ntpicture v0.3.1/go.mod h1:maBQxAMLnPM6fP+vvjHqK4eSMJJTubpbx16C2hqdClI=

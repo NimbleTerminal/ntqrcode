@@ -45,21 +45,21 @@ Checks precede the corresponding expensive work or allocation:
 | Module matrix | At most 185 × 185 including the four-module quiet zone |
 | Exported image | Integer scale 1–16 and at most 2,048 pixels on either side |
 | Terminal cell geometry | Each dimension 1–256 pixels |
-| Kitty placement | At most 256 cells on either axis and at most 2,048 pixels on either axis |
+| Terminal image placement | At most 256 cells on either axis and at most 2,048 pixels on either axis |
 | Glyph output | At most 65,536 cells, checked before constructing the string |
 | Image identifiers | Positive 24-bit IDs; allocation errors and immediately repeated IDs are rejected |
 
 Segmentation uses a fixed four-mode dynamic program and at most three QR
 version ranges. The byte limit bounds its rune and segment buffers. Image
 scale and terminal cell dimensions are checked before multiplication by
-untrusted values; Kitty dimensions are clamped before cell-to-pixel conversion.
+untrusted values; image dimensions are clamped before cell-to-pixel conversion.
 The maximum exported grayscale image has 4 MiB of pixel storage; a maximum
 RGBA presentation raster has 16 MiB. These figures are per raster, not a total
 process memory budget: matrices, strings, PNG buffers, dependency scratch space,
 and pending presentation work add overhead.
 
-No part of the quiet zone is cropped and pixels are not resampled. Actual Kitty
-PNG decoding tests protect the dependency's exact-size rendering contract.
+No part of the quiet zone is cropped and pixels are not resampled. Tests decode
+Kitty, Sixel, and iTerm2 output to check the exact-size rendering contract.
 
 ## Cancellation and host responsibilities
 
@@ -108,7 +108,7 @@ integers, image scale, and terminal geometry. They check matrix and allocation
 bounds, quiet zones, independent decoding of generated images, and exclusion of
 payload controls from glyph output. Deterministic tests cover canceled and
 expired contexts and cancellation after encoding work has begun. Existing
-regressions decode actual transmitted Kitty PNGs and reconstructed glyphs.
+regressions decode Kitty and iTerm2 PNGs, Sixel output, and reconstructed glyphs.
 
 These checks can find implementation bugs and known dependency advisories;
 they do not prove absence of vulnerabilities, hard CPU limits, terminal visual
