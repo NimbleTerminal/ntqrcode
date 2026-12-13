@@ -1,6 +1,6 @@
 # `ntqrcode` CHANGELOG
 
-## Unreleased
+## v0.5.0 (2026-12-13)
 
 * Add Sixel and iTerm2 output through `SetImageProtocol` and `TeaImages`.
   Both demos use ntpicture session detection and Bubble Tea overlays.
@@ -21,6 +21,16 @@
   Refresh indirect dependencies and license notices.
 * Use Go 1.27.5 for development and CI and govulncheck v1.11.0 for scans.
   The minimum Go version remains 1.26.8.
+
+### Upgrading
+
+To enable Sixel or iTerm2, pass the detected protocol and cell dimensions
+to `SetImageProtocol` and append `TeaImages(x, y)` to `tea.View.Images` on
+every render. See the [host example](./README.md#composing-the-terminal-component).
+
+For callers upgrading from before v0.3.0, `Config.NextID` must return
+`(int, error)`. Pass `true` to `SetTerminal` only after confirming Kitty
+support. The component trusts the host's decision.
 
 ## v0.4.0 (2026-11-04)
 

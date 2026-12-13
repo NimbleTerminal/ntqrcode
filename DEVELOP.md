@@ -217,7 +217,7 @@ not need its own release tag.
 Update the dated changelog and dependency notices, run
 `GOTOOLCHAIN=go1.27.5 task ci`, and commit the release changes. Publish the
 version tag and GitHub release only after module discovery works. Then verify
-`go get nimbleterminal.dev/ntqrcode/qrcode@v0.4.0` from a fresh module without
+`go get nimbleterminal.dev/ntqrcode/qrcode@v0.5.0` from a fresh module without
 local replacements. The downstream consumer test uses a local replacement,
 so it does not verify the public vanity endpoint or published tag.
 
@@ -365,6 +365,13 @@ reported Sixel in the two-code demo at 81×24 cells. The client received two
 Sixel sequences and the graphics toggle switched to glyphs and back. During
 a rapid seven-size sweep the client received no intermediate images and
 two Sixel images after settling. This checked protocol routing only. Display and camera checks remain manual.
+
+Release preparation for `v0.5.0`, 2026-12-13
+
+The module and `/qrcode` discovery endpoints returned the expected Go import
+metadata. `GOTOOLCHAIN=go1.27.5 task ci` passed with ntpicture v0.3.1,
+including both fuzz campaigns and the WASM smoke test. All three vulnerability
+scans reported no findings. Visual quality and phone scans remain manual checks.
 
 Release preparation for `v0.4.0`, 2026-11-04: the prescribed
 `GOTOOLCHAIN=go1.27.2 task ci` passed, including both fuzz campaigns. Vanity
