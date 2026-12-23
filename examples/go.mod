@@ -8,12 +8,12 @@ tool nimbleterminal.dev/booba/cmd/booba-assets
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.3.0
+	charm.land/bubbletea/v2 v2.4.1
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/piglig/go-qr/v2 v2.7.0 // indirect
-	nimbleterminal.dev/booba v0.14.0
+	nimbleterminal.dev/booba v0.15.0
 	nimbleterminal.dev/ntpicture v0.3.1
 	nimbleterminal.dev/ntqrcode v0.4.0
 )
