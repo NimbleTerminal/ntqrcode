@@ -10,7 +10,7 @@ retract [v0.1.0, v0.1.1]
 require (
 	charm.land/bubbletea/v2 v2.3.0
 	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94
-	github.com/charmbracelet/x/ansi v0.12.0
+	github.com/charmbracelet/x/ansi v0.12.1
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/piglig/go-qr/v2 v2.7.0
 	nimbleterminal.dev/ntpicture v0.3.1
