@@ -1,5 +1,11 @@
 # `ntqrcode` CHANGELOG
 
+## Unreleased
+
+* Require Go 1.27.
+* Upgrade ntpicture to v0.4.0 and Bubble Tea to v2.4.2. The demos also move to
+  Lip Gloss v2.1.2 and Booba v0.16.1.
+
 ## v0.5.0 (2026-12-13)
 
 * Add Sixel and iTerm2 output through `SetImageProtocol` and `TeaImages`.

@@ -52,7 +52,7 @@ experimental companion to [NTCharts](https://github.com/NimbleMarkets/ntcharts).
 
 ## Quickstart
 
-Requires Go 1.26.8+ and Bubble Tea v2. The API is experimental.
+Requires Go 1.27+ and Bubble Tea v2. The API is experimental.
 Development builds prefer Go 1.27.5 or newer; Go selects it automatically
 with the default `GOTOOLCHAIN=auto` setting.
 
