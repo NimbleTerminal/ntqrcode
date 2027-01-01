@@ -1,6 +1,6 @@
 # `ntqrcode` CHANGELOG
 
-## Unreleased
+## v0.6.0 (2027-01-01)
 
 * Require Go 1.27.
 * Upgrade ntpicture to v0.4.0 and Bubble Tea to v2.4.2. The demos also move to
